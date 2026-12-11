@@ -7,7 +7,6 @@ mod tracy;
 #[macro_use]
 mod cli;
 
-mod clean;
 mod codegen;
 mod color;
 mod frontend;
@@ -20,15 +19,13 @@ mod version;
 use std::path::Path;
 use std::process::Command;
 
-use crate::cli::{parse_arguments, CompileCommand};
+use crate::cli::{parse_arguments, CliArguments, CompileCommand};
 use crate::frontend::error::{StderrOutput, WriteFmt};
 use crate::frontend::project::build_project;
 
 #[cfg(not(target_env = "msvc"))]
 #[global_allocator]
 static GLOBAL: tikv_jemallocator::Jemalloc = tikv_jemallocator::Jemalloc;
-
-pub const TARGET_DIR: &str = "./fae_target";
 
 #[cfg(target_os = "windows")]
 pub const DEFAULT_PROJECT_PATH: &str = ".\\";
@@ -43,7 +40,7 @@ fn main() {
 	if cli_arguments.command == CompileCommand::CompilerTest {
 		test::run_tests(cli_arguments);
 	} else if cli_arguments.command == CompileCommand::Clean {
-		clean::clean_workspace();
+		clean_workspace(cli_arguments);
 	}
 
 	let supports_color = cli_arguments.color_messages;
@@ -93,4 +90,15 @@ fn main() {
 			eprintln!("Child process exited with code {:?}", status.code())
 		}
 	}
+}
+
+pub fn clean_workspace(cli_arguments: CliArguments) -> ! {
+	use crate::color::{BOLD_GREEN, BOLD_YELLOW, RESET};
+
+	match std::fs::remove_dir_all(cli_arguments.get_target_dir()) {
+		Ok(_) => eprintln!("{BOLD_GREEN}Removed target directory{RESET}"),
+		Err(_) => eprintln!("{BOLD_YELLOW}No target directory to remove{RESET}"),
+	};
+
+	std::process::exit(0);
 }

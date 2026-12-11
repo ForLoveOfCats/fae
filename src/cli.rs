@@ -1,13 +1,14 @@
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-use crate::color::{BOLD_RED, BOLD_YELLOW, RESET};
+use crate::color::{BOLD_YELLOW, RESET};
 use crate::version::version;
 
 #[derive(Debug)]
 pub struct CliArguments {
 	pub project_path: Option<PathBuf>,
 	pub command: CompileCommand,
+	pub overridden_target_dir: Option<String>, // Windows is the bane of my existance
 	pub child_arguments: Vec<OsString>,
 	pub loud: bool,
 	pub color_messages: bool,
@@ -20,6 +21,15 @@ pub struct CliArguments {
 	pub optimize_artifacts: bool,
 	pub debug_generics: bool,
 	pub debug_type_ids: bool,
+}
+
+impl CliArguments {
+	pub fn get_target_dir(&self) -> &str {
+		match &self.overridden_target_dir {
+			Some(dir) => dir,
+			None => "./fae_target",
+		}
+	}
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +57,14 @@ macro_rules! usage_error {
 	}}
 }
 
+#[macro_export]
+macro_rules! log_usage_error {
+	($($arg:tt)*) => {{
+		eprint!("{}Usage error:{} ", crate::color::BOLD_RED, crate::color::RESET);
+		eprintln!($( $arg )*);
+	}}
+}
+
 pub fn parse_arguments() -> CliArguments {
 	let mut iterator = std::env::args_os().skip(1);
 
@@ -54,6 +72,7 @@ pub fn parse_arguments() -> CliArguments {
 	let mut cli_arguments = CliArguments {
 		project_path: None,
 		command: CompileCommand::Build,
+		overridden_target_dir: None,
 		child_arguments: Vec::new(),
 		loud: true,
 		color_messages: true,
@@ -148,6 +167,7 @@ fn parse_tack_option(
 			eprintln!("  --version, -v: Print the version string");
 			eprintln!("  --quiet, -q: Silence compilation progress messages");
 			eprintln!("  --release, -r: Build artifacts with optimizations enabled");
+			eprintln!("  --target-dir: Override the directory used for build artifacts");
 			eprintln!();
 			eprintln!("Advanced Options:");
 			eprintln!("  --emit-llvm-ir: Write LLVM IR to a file while building");
@@ -173,6 +193,22 @@ fn parse_tack_option(
 
 		Some("--release" | "-r") => cli_arguments.optimize_artifacts = true,
 
+		Some("--target-dir") => {
+			let Some(target_dir) = iterator.next() else {
+				log_usage_error!("--target-dir expects to be followed by a path");
+				*any_errors = true;
+				return;
+			};
+
+			let Some(target_dir) = target_dir.to_str() else {
+				log_usage_error!("Invalid utf-8 for --target-dir path argument {target_dir:?}");
+				*any_errors = true;
+				return;
+			};
+
+			cli_arguments.overridden_target_dir = Some(target_dir.to_string());
+		}
+
 		Some("--parallel-validator") => cli_arguments.parallel_validator = true,
 
 		Some("--disable-message-color") => cli_arguments.color_messages = false,
@@ -190,7 +226,7 @@ fn parse_tack_option(
 		Some("--") => parse_child_arguments(cli_arguments, iterator),
 
 		_ => {
-			eprintln!("{BOLD_RED}Usage error:{RESET} Unknown cli option {arg:?}");
+			log_usage_error!("Unknown cli option {arg:?}");
 			*any_errors = true;
 		}
 	}
@@ -204,7 +240,7 @@ fn parse_test_names(cli_arguments: &mut CliArguments, any_errors: &mut bool, ite
 		}
 
 		let Some(arg) = arg.to_str() else {
-			eprintln!("Invalid utf-8 for cli argument {arg:?}");
+			log_usage_error!("Invalid utf-8 for cli argument {arg:?}");
 			continue;
 		};
 

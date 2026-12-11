@@ -22,6 +22,7 @@
 
 ## Compiler Usability Improvements
 - Added initial support for compiling Fae programs for Windows x86_64
+- Added `--target-dir` cli flag which can be used to override the directory used for build artifacts
 
 ## Compiler Bugfixes
 - Fixed a bug where single-line braceless blocks could be parsed with a garbage token

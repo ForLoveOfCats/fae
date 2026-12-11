@@ -26,7 +26,6 @@ use crate::frontend::project::ProjectConfig;
 use crate::frontend::symbols::Statics;
 use crate::frontend::tree;
 use crate::frontend::type_store::TypeStore;
-use crate::TARGET_DIR;
 
 pub fn generate_code<'a>(
 	cli_arguments: &CliArguments,
@@ -41,6 +40,8 @@ pub fn generate_code<'a>(
 	function_store: &FunctionStore<'a>,
 	statics: &Statics,
 ) -> PathBuf {
+	let target_dir = cli_arguments.get_target_dir();
+
 	#[cfg(not(target_os = "windows"))]
 	let object_name = format!("{name}.o");
 	#[cfg(target_os = "windows")]
@@ -179,11 +180,11 @@ pub fn generate_code<'a>(
 		}
 	}
 
-	_ = std::fs::create_dir(TARGET_DIR);
+	_ = std::fs::create_dir(target_dir);
 
 	if cli_arguments.emit_llvm_ir {
 		unsafe {
-			let formatted_path = format!("{TARGET_DIR}/{name}.ll");
+			let formatted_path = format!("{target_dir}/{name}.ll");
 			let path = CString::new(formatted_path.clone()).unwrap();
 			let mut error_string = MaybeUninit::uninit();
 			if LLVMPrintModuleToFile(generator.module, path.as_ptr(), error_string.as_mut_ptr()) == 1 {
@@ -207,7 +208,7 @@ pub fn generate_code<'a>(
 		}
 	}
 
-	let object_path = format!("{TARGET_DIR}/{object_name}");
+	let object_path = format!("{target_dir}/{object_name}");
 	unsafe {
 		let object_path = CString::new(object_path.as_bytes()).unwrap();
 		let mut error_string = MaybeUninit::uninit();
@@ -235,7 +236,7 @@ pub fn generate_code<'a>(
 			Vec::new()
 		};
 
-		let executable_path = PathBuf::from(format!("{TARGET_DIR}")).join(name);
+		let executable_path = PathBuf::from(format!("{target_dir}")).join(name);
 
 		let mut command = Command::new(linker)
 			.arg("-export-dynamic")
@@ -280,7 +281,7 @@ pub fn generate_code<'a>(
 			Vec::new()
 		};
 
-		let executable_path = PathBuf::from(format!("{TARGET_DIR}")).join(name);
+		let executable_path = PathBuf::from(format!("{target_dir}")).join(name);
 
 		let sdk_version = call_xcrun("--show-sdk-version");
 
@@ -328,7 +329,7 @@ pub fn generate_code<'a>(
 			Vec::new()
 		};
 
-		let executable_path = PathBuf::from(format!("{TARGET_DIR}")).join(format!("{name}.exe"));
+		let executable_path = PathBuf::from(format!("{target_dir}")).join(format!("{name}.exe"));
 		let out_path = unsafe { str::from_utf8_unchecked(executable_path.as_os_str().as_encoded_bytes()) };
 
 		let mut linker = match project_config.windows_linker.as_deref() {
