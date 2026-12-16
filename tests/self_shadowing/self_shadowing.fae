@@ -1,0 +1,23 @@
+struct self {}
+
+method self
+fn self() {
+	self.self(self {})
+}
+
+method self
+fn first(self: i32) {
+	self + 1
+}
+
+method self
+fn second() {
+	let self: i32 = 1
+	self + 1
+}
+
+fn main() {
+	self {}.self()
+	self {}.first(self: 1)
+	self {}.second()
+}

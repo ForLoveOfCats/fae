@@ -1,0 +1,9 @@
+Validation error: ./tests/self_shadowing/self_shadowing.fae:5
+ Cannot construct a binding read like a struct
+  5|     self.self(self {})
+                   ^^^^^^^
+
+Validation error: ./tests/self_shadowing/self_shadowing.fae:5
+ Expected 0 arguments, got 1
+  5|     self.self(self {})
+         ^^^^^^^^^^^^^^^^^^
